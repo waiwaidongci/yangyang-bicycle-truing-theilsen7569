@@ -26,6 +26,24 @@ def decide(run_id, actor_id, data):
             raise Problem(409, "run_not_complete", "Review requires a successful run.")
         if data.verdict == Verdict.APPROVE and not run["report"]["handoff"]["eligible"]:
             raise Problem(409, "gate_not_met", "The reported value did not meet the handoff rule.")
+        _require_unamended_predecessor(conn, run)
         review = reviews.create(conn, run_id, actor_id, data)
         audit.record(conn, actor_id, "review.finalized", run_id, {"verdict": data.verdict.value})
         return review
+
+
+def _require_unamended_predecessor(conn, run):
+    """An amended plan cannot be approved while the plan it replaces is undecided.
+
+    Keeping the predecessor's approval is what lets the original commitment
+    remain readable after the correction is published.
+    """
+    if run["supersedes_run_id"] is None:
+        return
+    previous = runs.retrieve(conn, run["supersedes_run_id"])
+    decision = reviews.retrieve(conn, run["supersedes_run_id"])
+    if previous is not None and previous["state"] == RunState.SUCCEEDED and decision is None:
+        raise Problem(
+            409, "predecessor_undecided",
+            "Record the final review of the original plan before approving its correction.",
+        )

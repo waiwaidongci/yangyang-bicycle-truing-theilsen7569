@@ -32,16 +32,24 @@ def submit_review(run_id: UUID, data: ReviewInput, user=Depends(require(Role.REV
 
 
 @router.get("/release")
-def release(run_id: UUID, _user=Depends(current_user)):
-    return exports.publication(run_id)
+def release(
+    run_id: UUID,
+    version: Annotated[str, Query(pattern=r"^(served|original|revision)$")] = "served",
+    _user=Depends(current_user),
+):
+    return exports.publication(run_id, version)
 
 
 @router.get("/release.csv", response_class=Response)
-def download(run_id: UUID, _user=Depends(current_user)):
-    release = exports.publication(run_id)
+def download(
+    run_id: UUID,
+    version: Annotated[str, Query(pattern=r"^(served|original|revision)$")] = "served",
+    _user=Depends(current_user),
+):
+    release = exports.publication(run_id, version)
     return Response(
         exports.render_csv(release), media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{release["resource"]}-{run_id}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{release["resource"]}-{release["release_id"]}.csv"'},
     )
 
 
@@ -49,6 +57,17 @@ def download(run_id: UUID, _user=Depends(current_user)):
 def handoff_plan(
     run_id: UUID,
     capacity: Annotated[int, Query(ge=0, le=500)],
+    version: Annotated[str, Query(pattern=r"^(served|original|revision)$")] = "served",
     _user=Depends(current_user),
 ):
-    return exports.allocation(run_id, capacity)
+    return exports.allocation(run_id, capacity, version)
+
+
+@router.get("/release/wheel-bench-reservations/history")
+def handoff_history(
+    run_id: UUID,
+    capacity: Annotated[int, Query(ge=0, le=500)] = 500,
+    _user=Depends(current_user),
+):
+    """Both readable plans of a corrected batch, in the order to read them."""
+    return exports.history(run_id, capacity)

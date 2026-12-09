@@ -38,3 +38,9 @@ def list_runs(
 @router.get("/{run_id}", response_model=RunDetail)
 def detail(run_id: UUID, _user=Depends(current_user)):
     return runs.detail(run_id)
+
+
+@router.get("/{run_id}/history")
+def history(run_id: UUID, _user=Depends(current_user)):
+    """Revision lineage for a plan number: original first, then corrections."""
+    return runs.history(run_id)
